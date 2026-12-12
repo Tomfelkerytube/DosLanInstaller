@@ -3,30 +3,57 @@
 for /f "delims=" %%A in ('curl -s https://raw.githubusercontent.com/Tomfelkerytube/DosLanInstaller/refs/heads/main/LatestBuild-v1.6.3_BETA.txt') do set "latestbuild=%%A"
 if "%1"=="--version" goto DosLanVersionFromCMD
 set "DosLanDir=%USERPROFILE%\Desktop\DosLan.Installer.zip"
-set "VERSIONNUM=1.6.3"
-set "BUILDNUM=BETA"
-title DosLan %VERSIONNUM%
+set "keyfile=%USERPROFILE%\doslan\doslan_private.key"
+set "boot=%~dp0boot.bat"
+set "service=%USERPROFILE%\doslan\service.bat"
+:: C:\Program Files\DosLan\boot.bat
+if not exist "%USERPROFILE%\doslan\" (
+	mkdir "%USERPROFILE%\doslan"
+	attrib +h "%USERPROFILE%\doslan"
+)
+if not exist "%service%" (
+	echo @echo off > "%service%"
+	echo set VERSIONNUM=1.7 >> "%service%"
+	echo set BUILDNUM=STABLE >> "%service%"
+	echo title DosLan 1.7 Stable >> "%service%"
+	echo exit /b >> "%service%"
+)
+if not exist "%keyfile%" (
+    powershell -NoProfile -Command "$b = New-Object byte[] 32; $r = [Security.Cryptography.RandomNumberGenerator]::Create(); try { $r.GetBytes($b); [IO.File]::WriteAllText($env:TEMP + '\doslan_key_temp', [Convert]::ToBase64String($b)) } finally { $r.Dispose() }"
+    if exist "%TEMP%\doslan_key_temp" (
+        move /y "%TEMP%\doslan_key_temp" "%keyfile%" >nul
+		attrib +h "%keyfile%"
+    )
+)
+if not exist "%USERPROFILE%\doslan\info" (
+	echo :1.7;STABLE: > "%USERPROFILE%\doslan\info"
+	attrib +h "%USERPROFILE%\doslan\info"
+)
+if not exist "%USERPROFILE%\doslan\addons\" (
+	mkdir "%USERPROFILE%\doslan\addons"
+	attrib +h "%USERPROFILE%\doslan\addons"
+)
+call "%service%"
 if /i "%1"=="--dlpimdly" (
-	if not exist "C:\Program Files\DosLan\MountCMDFile\copyright_accepted" (
-		goto license_please_accept_terms_and_condicions
+	if not exist "%USERPROFILE%\.dlicense" (
+		goto terms
 	)
 	goto doslan_prompt
 )
-if "%1"=="--acceptlicense" goto doslan_prompt
-:: ========================================
-:: DosLan Mini Terminal
-:: ========================================
-echo ############################################################################################
-echo ####    ####    #####            #####     ##############     ##############              ##
-echo ####    ####    #####            #####     ##############     ##############              ##
-echo ####    ####    #####    #############     ##############     ##############              ##
-echo ####    ####    #####    #############     ##############     ##############    ######    ##
-echo ####            #####            #####     ##############     ##############    ######    ##
-echo ####    ####    #####    #############     ##############     ##############    ######    ##
-echo ####    ####    #####    #############     ##############     ##############              ##
-echo ####    ####    #####            #####              #####              #####              ##
-echo ####    ####    #####            #####              #####              #####              ##
-echo ############################################################################################
+if /i "%1"=="--acceptlicense" (
+	> "%USERPROFILE%\.dlicense" echo Accepted License
+	>> "%USERPROFILE%\.dlicense" echo Time: %time% Date: %date%
+	echo license accepted: Time - %time% : Date ^| %date% ^|
+	cls
+	goto message
+)
+:: For modding :)
+for /f "delims=" %%x in (%keyfile%) do set pkey=%%x
+if /i "%mfdmod%"=="%pkey%" (
+	call "%USERPROFILE%\doslan\boot.bat"
+) else (
+	call "%boot%"
+)
 timeout /t 2 /nobreak > nul
 cls
 if exist "%USERPROFILE%\.dlicense" goto message
@@ -53,7 +80,7 @@ if "%latestbuild%"=="Build %BUILDNUM%" (
     echo ========================================
     echo            Welcome to DosLan
     echo            Version %VERSIONNUM%
-	echo              Updates Avaiable
+	echo              Updates Available
     echo ========================================
 )
 
@@ -62,12 +89,26 @@ echo Type 'help' to see available commands.
 echo.
 
 :doslan_prompt
-set /p "command=DosLan> "
+if /i "%vbf%"=="d" (
+	set /p "command=DosLan> "
+	goto doslan_prompt_continue
+)
+if /i "%vbf%"=="e" (
+	set /p "command=root@<%USERNAME%> "
+	goto doslan_prompt_continue
+) else (
+	goto error
+)
 
-:: Convert input to lowercase for easier comparison
-set "cmd=%command%"
-
+:doslan_prompt_continue
+for /f "tokens=1,*" %%A in ("%command%") do (
+    set "cmd=%%A"
+    set "args=%%B"
+)
 :: --- Command Handling ---
+if /i "%cmd%"=="cleancache" goto cache
+if /i "%cmd%"=="settings" goto settings
+if /i "%cmd%"=="addon" goto addon
 if /i "%cmd%"=="utilman" goto utilman
 if /i "%cmd%"=="reload" goto reload
 if /i "%cmd%"=="td" goto timedate
@@ -90,6 +131,84 @@ echo Unknown command: %command%
 goto doslan_prompt
 
 :: --- Commands ---
+:settings
+if not exist "%USERPROFILE%\doslan\addons\app.setting.id" (
+	echo Unknown command: %command%
+	goto doslan_prompt
+)
+echo Settings is currently not finished, so this is for now an info center.
+if /i "%args%"=="key" (
+	echo Your current Private doslan key:
+	type "%keyfile%"
+	echo.
+	goto doslan_prompt
+)
+echo DosLan Build: %BUILDNUM%
+echo DosLan Version: %VERSIONNUM%
+goto doslan_prompt
+
+:addon
+if /i "%args%"=="" (
+	echo Addon GT-OP (Generic Text-only Program^)
+) else (
+	echo Addon GT-OP
+)
+if /i "%args%"=="help" (
+	echo Commands:
+	echo ^|- addon -i ^<addon^> -- Install an addon
+	echo ^|- addon -a ^<nothing^> -- Pop-up an list of addons currently avaiable.
+	echo ^|- addon -d ^<addon^> -- Uninstall an addon.
+	goto doslan_prompt
+)
+if /i "%args%"=="-i" (
+	echo None apps selected!
+	goto doslan_prompt
+)
+if /i "%args%"=="-i settings" (
+	if not exist "%USERPROFILE%\doslan\addons\app.setting.id" (
+		echo installed > "%USERPROFILE%\doslan\addons\app.setting.id"
+		attrib +h "%USERPROFILE%\doslan\addons\app.setting.id"
+		echo App installed!
+		echo To open it, run: 'settings'
+		goto doslan_prompt
+	) else (
+		echo App already installed!
+		goto doslan_prompt
+	)
+)
+if /i "%args%"=="-d" (
+	echo None apps selected!
+	goto doslan_prompt
+)
+if /i "%args%"=="-d settings" (
+	if exist "%USERPROFILE%\doslan\addons\app.setting.id" (
+		attrib -h "%USERPROFILE%\doslan\addons\app.setting.id"
+		del "%USERPROFILE%\doslan\addons\app.setting.id"
+		echo App uninstalled!
+		goto doslan_prompt
+	) else (
+		echo App not installed!
+		goto doslan_prompt
+	)
+)
+
+if /i "%args%"=="" (
+	echo Commands:
+	echo ^|- addon -i ^<addon^> -- Install an addon
+	echo ^|- addon -a ^<nothing^> -- Pop-up an list of addons currently avaiable.
+	echo ^|- addon -d ^<addon^> -- Uninstall an addon.
+	goto doslan_prompt
+)
+
+if /i "%args%"=="-a" (
+	echo Apps currently that can be installed:
+	echo 'settings'
+	goto doslan_prompt
+) else (
+	echo Command not recognized!
+	goto doslan_prompt
+)
+
 :reload
 cls
 goto reloading
@@ -105,6 +224,24 @@ echo.
 echo Current Date: %DATE%		Current Time: %TIME%
 echo.
 goto doslan_prompt
+
+:cache
+echo Are you sure you want to clear the cache? this will remove the service.bat data.
+echo 1. Yes
+echo 2. No
+choice /c 12 /n /m "Choose an option: "
+if errorlevel 2 goto doslan_prompt
+if errorlevel 1 goto cache_clear
+
+:cache_clear
+echo Clearing cache...
+del "%service%"
+attrib -h "%keyfile%"
+del "%keyfile%"
+echo Cleared.
+echo Press enter to quit DosLan.
+pause>nul
+exit /b
 
 :info
 for /f "delims=" %%A in ('curl -s https://raw.githubusercontent.com/Tomfelkerytube/DosLanInstaller/refs/heads/main/LatestBuild-v1.6.3_BETA.txt') do set "latestbuild=%%A"
@@ -148,6 +285,7 @@ goto doslan_prompt
 for /f "delims=" %%A in ('curl -s https://raw.githubusercontent.com/Tomfelkerytube/DosLanInstaller/refs/heads/main/LatestBuild-v1.6.3_BETA.txt') do set "latestbuild=%%A"
 echo.
 echo Available commands:
+echo addon     - DosLan Addon Utility
 echo utilman   - DosLan Utility Man
 echo reload    - Reload DosLan
 echo clear     - Clears the screen
@@ -165,7 +303,7 @@ echo game      - Mini typing game
 echo help      - Show this help menu
 echo exit      - Exit DosLan (CTRL+C also works)
 if not "%latestbuild%"=="Build %BUILDNUM%" (
-	echo Update - Installs DosLan1.6 or DosLan1.7 into "%USERPROFILE%\Downloads" *curl Required* [Updates Avaiable]
+	echo Update - Installs DosLan1.6 or DosLan1.7 into "%USERPROFILE%\Downloads" *curl Required* [Updates Available]
 )
 echo.
 goto doslan_prompt
@@ -231,7 +369,7 @@ goto doslan_prompt
 cls
 cd /d "%USERPROFILE%"
 subst T: "C:\Program Files\DosLan"
-echo Crosoft DosLan [Version 1.6.3]
+echo Crosoft DosLan [Version 1.7]
 echo (c) Crosoft Corporation. All rights reserved.
 echo.
 :utilman_input
@@ -417,6 +555,12 @@ cd /d "C:\Program Files\DosLan\MountCMDFile"
 cls
 goto message
 
+:error
+echo Error while using DosLan.
+echo Go to https://dellcrosoft.weebly.com/contact.html and into the Help section.
+pause>nul
+exit /b
+
 :DosLanVersionFromCMD
-echo Copyright (C) CrosoftTM 2021 - 2026
-echo DosLan Version 1.6.3 Official
+echo Copyright (C) CrosoftTM 2021 - 2026 / 12 / 2 (Almost 2027^)
+echo DosLan Version 1.7 Official
