@@ -2,7 +2,7 @@
 ## Version<sup>1.4</sup>
 **DosLan 1.4 Was created like a shell, for CMD.**
 
-*No current update support*
+*No current update support - 1.4.1 Will be the final version.*
 ## Version<sup>1.5</sup>
 **DosLan1.5 Added alot of cool features like,**
 **Adding a DosLan Launch app on the Desktop and the Start Menu.**
